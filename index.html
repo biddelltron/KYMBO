@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Kym VB Collector</title>
+  <style>
+    body {
+      margin: 0;
+      background: #222;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      margin: auto;
+      background: #333;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas" width="800" height="600"></canvas>
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const kymImg = new Image();
+    kymImg.src = './Subject.png';
+
+    const vbImg = new Image();
+    vbImg.src = './VB-Bottles-750mL__00221.webp';
+
+    const waterImg = new Image();
+    waterImg.src = 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/05/Glass_of_Water_%28cropped%29.jpg/240px-Glass_of_Water_%28cropped%29.jpg';
+
+    let kym = { x: 360, y: 260, w: 120, h: 120, speed: 5 };
+    let vbs = [];
+    let waters = [];
+    let score = 0;
+    let drunkLevel = 0;
+    let keys = {};
+
+    document.addEventListener('keydown', e => keys[e.key] = true);
+    document.addEventListener('keyup', e => keys[e.key] = false);
+
+    function handleInput(){
+      const s = kym.speed * (1 - Math.min(drunkLevel, 0.6));
+      if (keys['ArrowUp'] || keys['w']) kym.y -= s;
+      if (keys['ArrowDown'] || keys['s']) kym.y += s;
+      if (keys['ArrowLeft'] || keys['a']) kym.x -= s;
+      if (keys['ArrowRight'] || keys['d']) kym.x += s;
+      kym.x = Math.max(0, Math.min(canvas.width - kym.w, kym.x));
+      kym.y = Math.max(0, Math.min(canvas.height - kym.h, kym.y));
+    }
+
+    function spawnVB() {
+      vbs.push({
+        x: Math.random() * (canvas.width - 50),
+        y: Math.random() * (canvas.height - 100),
+        w: 50,
+        h: 100
+      });
+    }
+
+    function spawnWater() {
+      waters.push({
+        x: Math.random() * (canvas.width - 40),
+        y: Math.random() * (canvas.height - 60),
+        w: 40,
+        h: 60
+      });
+    }
+
+    function collision(a, b) {
+      return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+    }
+
+    function update() {
+      handleInput();
+      if (drunkLevel > 0.4) {
+        kym.x += Math.sin(Date.now()/120) * drunkLevel * 0.6;
+        kym.y += Math.cos(Date.now()/150) * drunkLevel * 0.6;
+        kym.x = Math.max(0, Math.min(canvas.width - kym.w, kym.x));
+        kym.y = Math.max(0, Math.min(canvas.height - kym.h, kym.y));
+      }
+      vbs.forEach((vb, i) => {
+        if (collision(kym, vb)) {
+          score++;
+          drunkLevel = Math.min(2, drunkLevel + 0.12);
+          vbs.splice(i, 1);
+          spawnVB();
+          if (Math.random() < 0.8) spawnWater();
+        }
+      });
+      waters.forEach((w, i) => {
+        if (collision(kym, w)) {
+          score = Math.max(0, score - 1);
+          drunkLevel = Math.max(0, drunkLevel - 0.25);
+          waters.splice(i, 1);
+          if (Math.random() < 0.7) spawnVB();
+        }
+      });
+    }
+
+    function draw() {
+      ctx.save();
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      if (drunkLevel > 0) {
+        const spin = Math.sin(Date.now()/500) * drunkLevel * 0.06;
+        const zoom = 1 + Math.sin(Date.now()/700) * drunkLevel * 0.03;
+        ctx.translate(canvas.width/2, canvas.height/2);
+        ctx.rotate(spin);
+        ctx.scale(zoom, zoom);
+        ctx.translate(-canvas.width/2, -canvas.height/2);
+        ctx.filter = `blur(${(drunkLevel*2).toFixed(2)}px)`;
+      } else {
+        ctx.filter = 'none';
+      }
+      ctx.fillStyle = '#2c2c2c';
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+      if (kymImg.complete && kymImg.naturalWidth) {
+        ctx.drawImage(kymImg, kym.x, kym.y, kym.w, kym.h);
+      } else {
+        ctx.fillStyle = '#ffd28c';
+        ctx.fillRect(kym.x, kym.y, kym.w, kym.h);
+      }
+      vbs.forEach(vb => {
+        if (vbImg.complete && vbImg.naturalWidth) {
+          ctx.drawImage(vbImg, vb.x, vb.y, vb.w, vb.h);
+        } else {
+          ctx.fillStyle = '#4CAF50';
+          ctx.fillRect(vb.x, vb.y, vb.w, vb.h);
+        }
+      });
+      waters.forEach(w => {
+        if (waterImg.complete && waterImg.naturalWidth) {
+          ctx.drawImage(waterImg, w.x, w.y, w.w, w.h);
+        } else {
+          ctx.fillStyle = '#69a7ff';
+          ctx.fillRect(w.x, w.y, w.w, w.h);
+        }
+      });
+      ctx.restore();
+      ctx.filter = 'none';
+      ctx.fillStyle = 'white';
+      ctx.font = '20px Arial';
+      ctx.fillText(`Score: ${score}`, 10, 28);
+      ctx.fillText(`Sobriety: ${(Math.max(0, 2 - drunkLevel)*50).toFixed(0)}%`, 10, 52);
+      ctx.fillText('Move: Arrow keys or WASD', 10, 76);
+    }
+
+    function gameLoop(){
+      update();
+      draw();
+      requestAnimationFrame(gameLoop);
+    }
+
+    spawnVB();
+    spawnWater();
+    spawnWater();
+    gameLoop();
+  </script>
+</body>
+</html>
